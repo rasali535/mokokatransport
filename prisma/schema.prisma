@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String
+  role      String   @default("PASSENGER") // "PASSENGER", "OPERATOR", "DRIVER", "ADMIN"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  bookings  Booking[]
+}
+
+model Route {
+  id          String   @id @default(cuid())
+  origin            String
+  destination       String
+  intermediateStops String?  // Comma-separated list of towns
+  distance          Float?
+  duration          Int?     // in minutes
+  basePrice         Float
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  trips       Trip[]
+}
+
+model Bus {
+  id          String   @id @default(cuid())
+  plateNumber String   @unique
+  capacity    Int
+  operatorId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  trips       Trip[]
+}
+
+model Trip {
+  id            String   @id @default(cuid())
+  routeId            String
+  busId              String
+  departureTime      DateTime
+  price              Float
+  currentLat         Float?
+  currentLng         Float?
+  lastLocationUpdate DateTime?
+  status             String   @default("SCHEDULED") // "SCHEDULED", "IN_PROGRESS", "COMPLETED"
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  route              Route     @relation(fields: [routeId], references: [id])
+  bus                Bus       @relation(fields: [busId], references: [id])
+  bookings           Booking[]
+  parcels            Parcel[]
+}
+
+model Booking {
+  id          String   @id @default(cuid())
+  tripId      String
+  passengerId String
+  seatNumber  Int
+  status      String   @default("PENDING") // "PENDING", "RESERVED", "PAID", "CANCELLED"
+  expiresAt   DateTime? // For seat holds
+  qrCode      String?  @unique
+  paymentId   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  trip        Trip     @relation(fields: [tripId], references: [id])
+  passenger   User     @relation(fields: [passengerId], references: [id])
+  ticket      Ticket?
+  payments    Payment[]
+}
+
+model Ticket {
+  id          String   @id @default(cuid())
+  bookingId   String   @unique
+  scanStatus  String   @default("UNSCANNED") // "UNSCANNED", "BOARDED"
+  scannedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+}
+
+model Parcel {
+  id            String   @id @default(cuid())
+  tripId        String
+  senderName    String
+  receiverName  String
+  receiverPhone String
+  weight        Float    // in kg
+  price         Float
+  status        String   @default("PENDING") // PENDING, IN_TRANSIT, DELIVERED
+  qrCode        String?  @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  trip          Trip     @relation(fields: [tripId], references: [id])
+}
+
+model Payment {
+  id            String   @id @default(cuid())
+  bookingId     String
+  provider      String   // "ORANGE_MONEY", "STRIPE", "CASH"
+  amount        Float
+  status        String   @default("PENDING") // PENDING, COMPLETED, FAILED
+  transactionId String?  @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  booking       Booking  @relation(fields: [bookingId], references: [id])
+}
+
+model WhatsAppSession {
+  id            String   @id @default(cuid())
+  phoneNumber   String   @unique
+  state         String   @default("INIT") // INIT, SEARCHING, SELECTING_TRIP, PASSENGER_DETAILS, AWAITING_PAYMENT
+  contextData   String?  // JSON stringified context (e.g., selected route, date)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
